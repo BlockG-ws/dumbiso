@@ -1,0 +1,43 @@
+name: Build ISO
+
+# 触发条件：在 master 分支有 push 操作时，或者手动触发
+on:
+  push:
+    paths:
+        - "dumb/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # 我们需要在一个 Arch Linux 环境中执行构建
+    container:
+      image: archlinux:base
+      # 必须使用特权模式，因为 mkarchiso 需要 root 权限来创建 loopback 设备
+      options: --privileged
+
+    steps:
+      # 第一步：检出代码（包含 arch-profile 配置）
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 第二步：安装构建依赖
+      - name: Install dependencies
+        run: |
+          # 更新 pacman 数据库并安装 archiso
+          pacman -Syu --noconfirm archiso
+
+      # 第三步：运行 mkarchiso 构建 ISO
+      # -v: 显示详细输出
+      # -w: 指定工作目录
+      # -o: 指定输出目录
+      - name: Build ISO
+        run: |
+          mkarchiso -v -w /tmp/archiso-work -o out ./dumb
+
+      # 第四步：上传构建好的 ISO 文件作为产物
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: archlinux-live-iso
+          path: out/*.iso
